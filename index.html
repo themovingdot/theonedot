@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Moving Dot - An Interactive Exploration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f1e 0%, #1a1a2e 100%);
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: none;
+        }
+
+        .controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(30, 30, 50, 0.85);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 100;
+            min-width: 280px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .controls h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(100, 150, 255, 0.5);
+        }
+
+        .controls p {
+            font-size: 12px;
+            margin-bottom: 20px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+
+        .mode-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
+        }
+
+        .settings {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .setting-item {
+            margin-bottom: 12px;
+        }
+
+        .setting-item label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 5px;
+            color: #bbb;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(102, 126, 234, 0.5);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 10px rgba(102, 126, 234, 0.5);
+        }
+
+        input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .info {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(30, 30, 50, 0.85);
+            padding: 15px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 100;
+            font-size: 12px;
+            color: #aaa;
+            max-width: 300px;
+        }
+
+        .info strong {
+            color: #fff;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .controls {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+                min-width: auto;
+            }
+
+            .info {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="controls">
+        <h1>The Moving Dot</h1>
+        <p>An exploration of movement, presence, and interaction</p>
+
+        <div class="mode-buttons">
+            <button onclick="setMode('follow')" class="active" id="btn-follow">Follow Mouse</button>
+            <button onclick="setMode('orbit')">Orbital Motion</button>
+            <button onclick="setMode('random')">Random Walk</button>
+            <button onclick="setMode('sine')">Sine Wave</button>
+            <button onclick="setMode('spiral')">Spiral</button>
+            <button onclick="setMode('physics')">Physics Simulation</button>
+        </div>
+
+        <div class="settings">
+            <div class="setting-item">
+                <label>Dot Size: <span id="sizeValue">30</span>px</label>
+                <input type="range" id="dotSize" min="10" max="100" value="30">
+            </div>
+
+            <div class="setting-item">
+                <label>Speed: <span id="speedValue">0.1</span></label>
+                <input type="range" id="speed" min="0.01" max="0.5" step="0.01" value="0.1">
+            </div>
+
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" id="trail" checked> Show Trail
+                </label>
+            </div>
+
+            <div class="setting-item">
+                <label>
+                    <input type="checkbox" id="glow" checked> Glow Effect
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div class="info">
+        <strong>Current Mode: <span id="modeInfo">Follow Mouse</span></strong>
+        <span id="modeDescription">The dot smoothly follows your cursor, creating a sense of connection between intention and movement.</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Dot properties
+        let dot = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            vx: 0,
+            vy: 0,
+            size: 30,
+            color: '#667eea',
+            targetX: canvas.width / 2,
+            targetY: canvas.height / 2
+        };
+
+        // Mouse position
+        let mouse = {
+            x: canvas.width / 2,
+            y: canvas.height / 2
+        };
+
+        // Settings
+        let settings = {
+            mode: 'follow',
+            speed: 0.1,
+            trail: true,
+            glow: true,
+            size: 30
+        };
+
+        // Animation variables
+        let time = 0;
+        let particles = [];
+
+        // Mode descriptions
+        const modeDescriptions = {
+            'follow': 'The dot smoothly follows your cursor, creating a sense of connection between intention and movement.',
+            'orbit': 'The dot orbits around the center, demonstrating perpetual circular motion.',
+            'random': 'The dot wanders randomly, exploring the space with unpredictable purpose.',
+            'sine': 'The dot traces a sine wave pattern, embodying mathematical harmony.',
+            'spiral': 'The dot spirals outward and inward, representing growth and return.',
+            'physics': 'Click to apply forces. The dot responds with realistic physics.'
+        };
+
+        // Event listeners
+        canvas.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        canvas.addEventListener('click', (e) => {
+            if (settings.mode === 'physics') {
+                const dx = e.clientX - dot.x;
+                const dy = e.clientY - dot.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const force = 20 / (distance + 1);
+                dot.vx += (dx / distance) * force;
+                dot.vy += (dy / distance) * force;
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Settings event listeners
+        document.getElementById('dotSize').addEventListener('input', (e) => {
+            settings.size = parseInt(e.target.value);
+            dot.size = settings.size;
+            document.getElementById('sizeValue').textContent = settings.size;
+        });
+
+        document.getElementById('speed').addEventListener('input', (e) => {
+            settings.speed = parseFloat(e.target.value);
+            document.getElementById('speedValue').textContent = settings.speed.toFixed(2);
+        });
+
+        document.getElementById('trail').addEventListener('change', (e) => {
+            settings.trail = e.target.checked;
+        });
+
+        document.getElementById('glow').addEventListener('change', (e) => {
+            settings.glow = e.target.checked;
+        });
+
+        // Mode switching
+        function setMode(mode) {
+            settings.mode = mode;
+
+            // Update button states
+            document.querySelectorAll('.mode-buttons button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`btn-${mode}`).classList.add('active');
+
+            // Update info
+            document.getElementById('modeInfo').textContent =
+                mode.charAt(0).toUpperCase() + mode.slice(1).replace(/([A-Z])/g, ' $1');
+            document.getElementById('modeDescription').textContent = modeDescriptions[mode];
+
+            // Reset physics if switching modes
+            if (mode !== 'physics') {
+                dot.vx = 0;
+                dot.vy = 0;
+            }
+        }
+
+        // Update dot position based on mode
+        function updateDot() {
+            time += 0.02;
+
+            switch(settings.mode) {
+                case 'follow':
+                    // Smooth following
+                    dot.x += (mouse.x - dot.x) * settings.speed;
+                    dot.y += (mouse.y - dot.y) * settings.speed;
+                    break;
+
+                case 'orbit':
+                    // Circular orbit
+                    const centerX = canvas.width / 2;
+                    const centerY = canvas.height / 2;
+                    const radius = 200;
+                    dot.x = centerX + Math.cos(time * settings.speed * 5) * radius;
+                    dot.y = centerY + Math.sin(time * settings.speed * 5) * radius;
+                    break;
+
+                case 'random':
+                    // Random walk
+                    if (Math.random() < 0.02) {
+                        dot.targetX = Math.random() * canvas.width;
+                        dot.targetY = Math.random() * canvas.height;
+                    }
+                    dot.x += (dot.targetX - dot.x) * settings.speed;
+                    dot.y += (dot.targetY - dot.y) * settings.speed;
+                    break;
+
+                case 'sine':
+                    // Sine wave motion
+                    dot.x = (time * settings.speed * 100) % canvas.width;
+                    dot.y = canvas.height / 2 + Math.sin(time * settings.speed * 5) * 150;
+                    break;
+
+                case 'spiral':
+                    // Spiral motion
+                    const spiralRadius = (Math.sin(time * settings.speed * 2) + 1) * 150 + 50;
+                    const centerXSpiral = canvas.width / 2;
+                    const centerYSpiral = canvas.height / 2;
+                    dot.x = centerXSpiral + Math.cos(time * settings.speed * 5) * spiralRadius;
+                    dot.y = centerYSpiral + Math.sin(time * settings.speed * 5) * spiralRadius;
+                    break;
+
+                case 'physics':
+                    // Physics simulation
+                    dot.x += dot.vx;
+                    dot.y += dot.vy;
+
+                    // Friction
+                    dot.vx *= 0.98;
+                    dot.vy *= 0.98;
+
+                    // Boundaries with bounce
+                    if (dot.x < dot.size) {
+                        dot.x = dot.size;
+                        dot.vx *= -0.8;
+                    }
+                    if (dot.x > canvas.width - dot.size) {
+                        dot.x = canvas.width - dot.size;
+                        dot.vx *= -0.8;
+                    }
+                    if (dot.y < dot.size) {
+                        dot.y = dot.size;
+                        dot.vy *= -0.8;
+                    }
+                    if (dot.y > canvas.height - dot.size) {
+                        dot.y = canvas.height - dot.size;
+                        dot.vy *= -0.8;
+                    }
+
+                    // Gravity
+                    dot.vy += 0.2;
+                    break;
+            }
+        }
+
+        // Draw function
+        function draw() {
+            // Clear canvas with trail effect or full clear
+            if (settings.trail) {
+                ctx.fillStyle = 'rgba(15, 15, 30, 0.1)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = 'rgba(15, 15, 30, 1)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+
+            // Draw the dot
+            if (settings.glow) {
+                // Glow effect
+                const gradient = ctx.createRadialGradient(dot.x, dot.y, 0, dot.x, dot.y, dot.size * 1.5);
+                gradient.addColorStop(0, 'rgba(102, 126, 234, 1)');
+                gradient.addColorStop(0.5, 'rgba(118, 75, 162, 0.6)');
+                gradient.addColorStop(1, 'rgba(118, 75, 162, 0)');
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(dot.x, dot.y, dot.size * 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Main dot
+            ctx.fillStyle = dot.color;
+            ctx.beginPath();
+            ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Inner highlight
+            const highlight = ctx.createRadialGradient(
+                dot.x - dot.size * 0.3,
+                dot.y - dot.size * 0.3,
+                0,
+                dot.x,
+                dot.y,
+                dot.size
+            );
+            highlight.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+            highlight.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+            ctx.fillStyle = highlight;
+            ctx.beginPath();
+            ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Animation loop
+        function animate() {
+            updateDot();
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>
